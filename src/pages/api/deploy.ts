@@ -3,10 +3,21 @@ export const prerender = false;
 const ALLOWED_ORIGINS = new Set([
   "https://albatrostenerife.com",
   "https://www.sanity.io",
+  "https://albatros-tenerife.sanity.studio",
 ]);
 
+function isAllowedOrigin(origin: string): boolean {
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  try {
+    const { hostname, protocol } = new URL(origin);
+    return protocol === "https:" && hostname.endsWith(".sanity.studio");
+  } catch {
+    return false;
+  }
+}
+
 function corsHeaders(origin: string | null): HeadersInit {
-  const allow = origin && ALLOWED_ORIGINS.has(origin) ? origin : "https://albatrostenerife.com";
+  const allow = origin && isAllowedOrigin(origin) ? origin : "https://albatrostenerife.com";
   return {
     "Access-Control-Allow-Origin": allow,
     "Access-Control-Allow-Methods": "POST, OPTIONS",
