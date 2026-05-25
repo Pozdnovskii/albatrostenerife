@@ -13,7 +13,11 @@ export function DeployTool() {
     setErrorMsg("");
 
     try {
-      const res = await fetch("https://albatrostenerife.com/api/deploy", { method: "POST" });
+      const res = await fetch("https://albatrostenerife.com/api/deploy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
       const json = await res.json() as { ok: boolean; error?: string };
       if (!json.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
       setStatus("success");
