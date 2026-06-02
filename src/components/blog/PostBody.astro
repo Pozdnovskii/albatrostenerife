@@ -88,7 +88,7 @@ function inlineHTML(children: PTSpan[], markDefs: PTLink[]): string {
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;");
 
-      for (const mark of span.marks) {
+      for (const mark of span.marks ?? []) {
         const link = markDefs.find((m) => m._key === mark);
         if (link) {
           const href = resolveHref(link);

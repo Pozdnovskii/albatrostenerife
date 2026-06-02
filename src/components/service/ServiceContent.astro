@@ -24,7 +24,7 @@ const { service } = Astro.props;
       service.description?.map((block) => (
         <p class="sm:col-span-2 max-w-prose mb-8">
           {block.children.map((span) =>
-            span.marks.includes("strong") ? (
+            (span.marks ?? []).includes("strong") ? (
               <span class="font-semibold">{span.text}</span>
             ) : (
               span.text
