@@ -1,9 +1,8 @@
 // @ts-check
-import { defineConfig } from "astro/config";
+import { defineConfig, svgoOptimizer } from "astro/config";
 import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
 import cloudflare from "@astrojs/cloudflare";
-import react from "@astrojs/react";
 import sanity from "@sanity/astro";
 
 export default defineConfig({
@@ -25,13 +24,11 @@ export default defineConfig({
         },
       },
     }),
-    react(),
     sanity({
       projectId: "nr9v3mei",
       dataset: "production",
       apiVersion: "2026-04-10",
       useCdn: false,
-      studioBasePath: "/studio",
     }),
   ],
 
@@ -55,7 +52,7 @@ export default defineConfig({
     // Node pooling reuses component nodes across renders (default pool: 1000)
     queuedRendering: { enabled: true },
     // Optimize imported SVG components at build time via SVGO
-    svgo: true,
+    svgOptimizer: svgoOptimizer(),
   },
 
   image: {

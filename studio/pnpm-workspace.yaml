@@ -1,0 +1,4 @@
+# Independent package (the site's root install ignores it). pnpm skips native
+# build scripts unless allow-listed; sanity's bundler needs esbuild's binary.
+allowBuilds:
+  esbuild: true

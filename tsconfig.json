@@ -6,7 +6,8 @@
     "./worker-configuration.d.ts"
   ],
   "exclude": [
-    "dist"
+    "dist",
+    "studio"
   ],
   "compilerOptions": {
     "paths": {
@@ -30,12 +31,7 @@
       ],
       "@assets/*": [
         "./src/assets/*"
-      ],
-      "@studio/*": [
-        "./studio/*"
       ]
-    },
-    "jsx": "react-jsx",
-    "jsxImportSource": "react"
+    }
   }
 }
