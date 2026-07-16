@@ -1,20 +1,25 @@
 # Albatros Tenerife — Real Estate Website
 
-Astro 6 + Sanity + Cloudflare Workers + Tailwind v4
+Astro 7 + Sanity + Cloudflare Workers + Tailwind v4
 
 ## Stack
 
-- **Frontend:** Astro 6, Tailwind v4, React (islands)
-- **CMS:** Sanity v5 (Studio at `/studio`)
+- **Frontend:** Astro 7, Tailwind v4
+- **CMS:** Sanity v6, Studio is a separate package (`studio/`), deployed independently
 - **Hosting:** Cloudflare Workers
 - **Email:** Resend
 - **i18n:** EN (default, no prefix), CS, PL, HU, IT, ES
+- **Package manager:** pnpm (`corepack enable` once, then `pnpm install`). Node version pinned in `.node-version`.
+
+Two independent packages: the site (repo root) and the Studio (`studio/`) — each has
+its own `package.json`/lockfile so the site's install never pulls in Sanity's Studio
+deps. See `build-speed-playbook.md` on Desktop for the reasoning.
 
 ## Local Development
 
 ```bash
-npm install
-npm run dev        # Astro dev server → localhost:4321
+pnpm install
+pnpm dev        # Astro dev server → localhost:4321
 ```
 
 ## Environment Variables
@@ -27,18 +32,18 @@ RESEND_FROM=
 RESEND_TO=
 TURNSTILE_SECRET_KEY=
 PUBLIC_TURNSTILE_SITE_KEY=
-PUBLIC_SANITY_STUDIO_DEPLOY_HOOK=
+SANITY_DEPLOY_HOOK=
 ```
 
 ## Sanity Studio
 
-Local: `localhost:4321/studio`
-Cloud: `albatros-tenerife.sanity.studio`
-
-Deploy studio to cloud:
+Studio lives in `studio/` as its own pnpm package (own deps, own lockfile).
 
 ```bash
-npx sanity deploy
+cd studio
+pnpm install        # first time
+pnpm dev             # local studio → localhost:3333
+pnpm run deploy      # deploy to https://albatros-tenerife.sanity.studio/
 ```
 
 ## Deploy
