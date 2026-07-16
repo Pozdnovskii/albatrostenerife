@@ -5,7 +5,9 @@ Astro 7 + Sanity + Cloudflare Workers + Tailwind v4
 ## Stack
 
 - **Frontend:** Astro 7, Tailwind v4
-- **CMS:** Sanity v6, Studio is a separate package (`studio/`), deployed independently
+- **CMS:** Sanity v6 via a plain `createClient` (`src/lib/sanity.ts`) — not `@sanity/astro`,
+  whose mandatory peers drag the whole Studio into the site's install. Studio is a separate
+  package (`studio/`), deployed independently.
 - **Hosting:** Cloudflare Workers
 - **Email:** Resend
 - **i18n:** EN (default, no prefix), CS, PL, HU, IT, ES
@@ -22,16 +24,47 @@ pnpm install
 pnpm dev        # Astro dev server → localhost:4321
 ```
 
-## Environment Variables
+To exercise the API routes (`/api/contact`, `/api/deploy`) you need the Workers runtime,
+which `astro dev` isn't — build first and serve with wrangler:
 
-Copy `.env.example` to `.env` and fill in:
+```bash
+pnpm build && pnpm exec wrangler dev
+```
 
+A POST without an `Origin` header gets a 403 — that's Astro's CSRF protection, not a bug.
+
+## Secrets
+
+Two, both read at **runtime** from the Worker's env binding
+(`import { env } from "cloudflare:workers"`), never inlined into the bundle:
+
+| | |
+|---|---|
+| `RESEND_API_KEY` | Resend API key — contact form |
+| `SANITY_DEPLOY_HOOK` | Deploy webhook URL; anyone holding it can trigger a build |
+
+- **Locally:** put them in `.dev.vars` (gitignored). That's wrangler's file — `.env` is
+  Vite's and feeds build-time `import.meta.env`, which this project no longer uses for them.
+- **Production:** Cloudflare → the Worker → **Variables and secrets (runtime)**, type
+  Secret. Note this is a *different screen* from Build variables.
+- **Never put them in `wrangler.jsonc`** — it's committed. Cloudflare's dashboard suggests
+  "update your wrangler config file to keep local dev in sync"; don't, for these.
+
+The sender/recipient addresses aren't secret and live as constants in
+`src/pages/api/contact.ts`.
+
+## Generated types
+
+Two unrelated generators, hence two scripts:
+
+```bash
+pnpm sanity-typegen   # Sanity schema + GROQ queries → src/lib/sanity.types.ts (committed)
+pnpm cf-typegen       # wrangler → worker-configuration.d.ts (gitignored)
 ```
-RESEND_API_KEY=
-RESEND_FROM=
-RESEND_TO=
-SANITY_DEPLOY_HOOK=
-```
+
+Run `sanity-typegen` after changing a schema or a query. Always via this script — a bare
+`sanity schema extract` silently drops `--enforce-required-fields` and turns every field
+nullable.
 
 ## Sanity Studio
 
