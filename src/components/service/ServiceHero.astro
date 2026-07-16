@@ -16,22 +16,31 @@ const { service, lang } = Astro.props;
 // Process images only if both are uploaded in Sanity Studio.
 // getImage() runs at build time — Sharp optimizes and generates srcset.
 // Desktop: 1920×960 (2:1), mobile: 1000×1250 (4:5) as uploaded.
-const hasImages = !!service.imageDesktop && !!service.imageMobile;
+// Sharp needs real dimensions, and Sanity's asset metadata isn't guaranteed to
+// carry them — so an image without width/height counts as "no image" here.
+const sized = (img: ServicePageData["imageDesktop"]) =>
+  img && img.width != null && img.height != null
+    ? { url: img.url, width: img.width, height: img.height }
+    : null;
+
+const desktopSrc = sized(service.imageDesktop);
+const mobileSrc = sized(service.imageMobile);
+const hasImages = !!desktopSrc && !!mobileSrc;
 
 const [desktop, mobile] = hasImages
   ? await Promise.all([
       getImage({
-        src: service.imageDesktop!.url,
-        width: service.imageDesktop!.width,
-        height: service.imageDesktop!.height,
+        src: desktopSrc!.url,
+        width: desktopSrc!.width,
+        height: desktopSrc!.height,
         widths: [768, 1024, 1440, 1920],
         sizes: "100vw",
         format: "webp",
       }),
       getImage({
-        src: service.imageMobile!.url,
-        width: service.imageMobile!.width,
-        height: service.imageMobile!.height,
+        src: mobileSrc!.url,
+        width: mobileSrc!.width,
+        height: mobileSrc!.height,
         widths: [390, 640, 828, 1000],
         sizes: "100vw",
         format: "webp",
@@ -60,8 +69,8 @@ const [desktop, mobile] = hasImages
         <ResponsivePicture
           {desktop}
           {mobile}
-          width={service.imageMobile!.width}
-          height={service.imageMobile!.height}
+          width={mobileSrc!.width}
+          height={mobileSrc!.height}
         />
       )
     }

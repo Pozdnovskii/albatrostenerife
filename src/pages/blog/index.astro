@@ -26,7 +26,7 @@ const alternateUrls = buildAlternateUrls(Astro.url.origin, blogSlugs);
   description={seo?.metaDescription ?? blogTexts?.pageSubtitle ?? ""}
   {lang}
   {alternateUrls}
-  ogImage={sanityOgImage(seo?.ogImageUrl)}
+  ogImage={sanityOgImage(seo?.ogImage)}
 >
   <BlogPage {lang} />
 </Layout>

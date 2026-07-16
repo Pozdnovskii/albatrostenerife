@@ -5,8 +5,7 @@ import Header from "@components/layout/Header.astro";
 import Footer from "@components/layout/Footer.astro";
 import { DEFAULT_LOCALE, HREFLANG } from "@i18n/config";
 import type { Locale } from "@i18n/config";
-import type { NavItem } from "@lib/types";
-import { sanityClient } from "sanity:client";
+import { getNavigation } from "@lib/queries";
 
 interface Props {
   title: string;
@@ -28,23 +27,7 @@ const {
   ogType,
 } = Astro.props;
 
-const NAV_PROJECTION = `{
-  "items": items[]{
-    "label": coalesce(labels[$lang], labels.en),
-    "page": page->{ isHomepage, "slug": coalesce(translations[$lang].slug.current, translations.en.slug.current) }
-  }
-}`;
-
-const { headerNav, footerNav } = await sanityClient.fetch<{
-  headerNav: { items: NavItem[] } | null;
-  footerNav: { items: NavItem[] } | null;
-}>(
-  `{
-    "headerNav": *[_type == "navigation" && navId.current == "header"][0]${NAV_PROJECTION},
-    "footerNav": *[_type == "navigation" && navId.current == "footer"][0]${NAV_PROJECTION}
-  }`,
-  { lang },
-);
+const { headerNav, footerNav } = await getNavigation(lang);
 ---
 
 <!doctype html>

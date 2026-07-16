@@ -71,6 +71,9 @@ export const seoSettings = defineType({
       name: "ogImage",
       title: "OG Image",
       type: "image",
+      // og:image is cropped to 1200×630 by the Sanity CDN, so the hotspot is
+      // what decides which part survives a non-16:9 upload.
+      options: { hotspot: true },
       description: "Shared across all languages. Recommended: 1200×630px.",
     }),
   ],

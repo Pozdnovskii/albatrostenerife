@@ -1,3 +1,4 @@
+import type { SanityImageSource } from "@sanity/image-url";
 import type { Locale } from "@i18n/config";
 
 // ── Routing ───────────────────────────────────────────────────────────────────
@@ -17,11 +18,29 @@ export type PageContent = {
   title: string;
   metaTitle: string | null;
   metaDescription: string | null;
-  ogImageUrl: string | null;
+  // Raw Sanity image object (not a URL) — carries the hotspot sanityOgImage() needs.
+  ogImage: SanityImageSource | null;
 };
 
-export type PTSpan = { _key: string; _type: "span"; text: string; marks: string[] };
-export type PTBlock = { _key: string; _type: "block"; style: string; listItem?: "bullet" | "number"; level?: number; children: PTSpan[] };
+// Every field but _key/_type is optional — that's what the schema actually
+// allows, and what TypeGen generates. The previous hand-written version claimed
+// `style` and `children` were always present; they aren't, and the renderers
+// have to cope. This is the loosest shape across legalPage.body,
+// service.description and property.description, which differ in detail.
+export type PTSpan = {
+  _key: string;
+  _type: "span";
+  text?: string;
+  marks?: string[];
+};
+export type PTBlock = {
+  _key: string;
+  _type: "block";
+  style?: string;
+  listItem?: "bullet" | "number";
+  level?: number;
+  children?: PTSpan[];
+};
 
 export type LegalPageData = {
   heading: string | null;
@@ -45,8 +64,10 @@ export type ServicePageData = {
   metaTitle: string | null;
   metaDescription: string | null;
   slugs: Partial<Record<Locale, string>>;
-  imageDesktop: { url: string; width: number; height: number } | null;
-  imageMobile: { url: string; width: number; height: number } | null;
+  // width/height come from Sanity's asset metadata, which isn't guaranteed —
+  // ServiceHero checks for them before handing the image to Sharp.
+  imageDesktop: { url: string; width: number | null; height: number | null } | null;
+  imageMobile: { url: string; width: number | null; height: number | null } | null;
   formMessagePlaceholder: string | null;
   formSubmitText: string | null;
 };
@@ -97,6 +118,8 @@ export type Property = {
   labels: { name: string; key: { current: string } }[];
   propertyType: { name: string } | null;
   images: string[];
+  // Raw first gallery image — feeds sanityOgImage(), which needs the hotspot.
+  ogImage: SanityImageSource | null;
   // — detail-only (absent on card queries) —
   galleryImages?: { url: string; alt: string | null }[];
   description?: PTBlock[] | null;
@@ -118,7 +141,6 @@ export function propertyImageAlt(
   return index === 0 ? title : `${title} ${index + 1}`;
 }
 
-
 export type Post = {
   // — shared by card and detail —
   title: string;
@@ -127,6 +149,8 @@ export type Post = {
   description: string | null;
   mainImage: string | null;
   mainImageAlt: string | null;
+  // Raw mainImage object — feeds sanityOgImage(), which needs the hotspot.
+  ogImage: SanityImageSource | null;
   publishedAt: string;
   tag: { name: string } | null;
   tagRef?: string | null;
@@ -170,48 +194,6 @@ export type HomePageData = {
   blogTitle:         string | null;
   blogSubtitle:      string | null;
   blogViewAll:       string | null;
-};
-
-
-export type SellersTextsData = {
-  title:    string | null;
-  enTitle:  string | null;
-  subtitle: string | null;
-};
-
-export type ContactTextsData = {
-  title:    string | null;
-  subtitle: string | null;
-};
-
-export type ListingsTextsData = {
-  pageTitle:       string | null;
-  pageSubtitle:    string | null;
-  priceOnRequest:  string | null;
-  photos:          string | null;
-  bedroom:         string | null;
-  bath:            string | null;
-  areaSize:        string | null;
-  propertyType:    string | null;
-  price:           string | null;
-  propertyStatus:  string | null;
-  yearBuilt:       string | null;
-  features:        string | null;
-  description:     string | null;
-  details:         string | null;
-  video:           string | null;
-  virtualTour:     string | null;
-  readMore:        string | null;
-  readLess:        string | null;
-  allPhotos:       string | null;
-  otherProperties: string | null;
-};
-
-export type BlogTextsData = {
-  pageTitle:    string | null;
-  pageSubtitle: string | null;
-  relatedPosts: string | null;
-  ctaReplyNote: string | null;
 };
 
 export type ServiceCard = {

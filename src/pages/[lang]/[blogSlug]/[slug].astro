@@ -52,7 +52,7 @@ const alternateUrls = buildNestedAlternateUrls(Astro.url.origin, blogSlugs, slug
   description={post?.metaDescription ?? post?.description ?? ""}
   {lang}
   {alternateUrls}
-  ogImage={sanityOgImage(post?.mainImage)}
+  ogImage={sanityOgImage(post?.ogImage)}
   ogType="article"
 >
   {post && <PostPage {post} {lang} {relatedPosts} {blogSlug} />}

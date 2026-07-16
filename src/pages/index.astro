@@ -19,7 +19,7 @@ const alternateUrls = buildAlternateUrls(Astro.url.origin);
   title={seo?.metaTitle ?? "Albatros Tenerife"}
   description={seo?.metaDescription ?? ""}
   alternateUrls={alternateUrls}
-  ogImage={sanityOgImage(seo?.ogImageUrl)}
+  ogImage={sanityOgImage(seo?.ogImage)}
 >
   <SchemaOrg schema={homeSchema({ ...(contact ?? {}), reviewCount: reviews.length })} slot="head" />
   <HomePage lang={DEFAULT_LOCALE} {reviews} />

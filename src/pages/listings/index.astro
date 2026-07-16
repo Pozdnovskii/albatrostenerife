@@ -22,7 +22,7 @@ const alternateUrls = buildAlternateUrls(Astro.url.origin, listingsSlugs);
   description={seo?.metaDescription ?? ""}
   {lang}
   {alternateUrls}
-  ogImage={sanityOgImage(seo?.ogImageUrl)}
+  ogImage={sanityOgImage(seo?.ogImage)}
 >
   <ListingsPage {lang} />
 </Layout>

@@ -28,7 +28,7 @@ const alternateUrls = buildAlternateUrls(Astro.url.origin);
   description={seo?.metaDescription ?? ""}
   {lang}
   alternateUrls={alternateUrls}
-  ogImage={sanityOgImage(seo?.ogImageUrl)}
+  ogImage={sanityOgImage(seo?.ogImage)}
 >
   <SchemaOrg schema={homeSchema({ ...(contact ?? {}), reviewCount: reviews.length })} slot="head" />
   <HomePage {lang} {reviews} />

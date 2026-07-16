@@ -3,7 +3,6 @@ import { defineConfig, svgoOptimizer } from "astro/config";
 import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
 import cloudflare from "@astrojs/cloudflare";
-import sanity from "@sanity/astro";
 
 export default defineConfig({
   site: "https://albatrostenerife.com",
@@ -24,20 +23,10 @@ export default defineConfig({
         },
       },
     }),
-    sanity({
-      projectId: "nr9v3mei",
-      dataset: "production",
-      apiVersion: "2026-04-10",
-      useCdn: true,
-    }),
   ],
 
   vite: {
     plugins: [tailwindcss()],
-    optimizeDeps: {
-      exclude: ["@sanity/client"],
-      include: ["@sanity/eventsource"],
-    },
   },
 
   i18n: {

@@ -35,7 +35,7 @@ const texts = await getListingsTexts(lang);
               const b = description[i];
               items.push(
                 <li class="mb-1">
-                  {b.children.map((span) =>
+                  {(b.children ?? []).map((span) =>
                     (span.marks ?? []).includes("strong")
                       ? <strong class="font-semibold">{span.text}</strong>
                       : span.text
@@ -52,7 +52,7 @@ const texts = await getListingsTexts(lang);
           } else {
             nodes.push(
               <p class="mb-4 leading-relaxed text-gray-800">
-                {block.children.map((span) =>
+                {(block.children ?? []).map((span) =>
                   (span.marks ?? []).includes("strong")
                     ? <strong class="font-semibold">{span.text}</strong>
                     : span.text
