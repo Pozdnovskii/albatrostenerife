@@ -1,5 +1,7 @@
 export const prerender = false;
 
+import { env } from "cloudflare:workers";
+
 const ALLOWED_ORIGINS = new Set([
   "https://albatrostenerife.com",
   "https://www.sanity.io",
@@ -32,7 +34,9 @@ export const OPTIONS = async ({ request }: { request: Request }) => {
 
 export const POST = async ({ request }: { request: Request }) => {
   const headers = corsHeaders(request.headers.get("origin"));
-  const hookUrl = import.meta.env.SANITY_DEPLOY_HOOK;
+  // Runtime env, read from the Worker's env binding — same as the contact route.
+  // Set under the Worker's "Variables and secrets" (runtime).
+  const hookUrl = env.SANITY_DEPLOY_HOOK;
   if (!hookUrl) {
     return Response.json({ ok: false, error: "Deploy hook not configured" }, { status: 500, headers });
   }

@@ -1,9 +1,16 @@
 export const prerender = false;
 
+import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { Resend } from "resend";
-import { createClient } from "@sanity/client";
+import { sanityClient } from "@lib/sanity";
 import { adminNotificationEmail, clientConfirmationEmail } from "@lib/email";
+
+// Not secrets, and they change roughly never — no reason to make them an env
+// var that can go missing in a dashboard. FROM must stay on a domain verified
+// in Resend.
+const FROM = "info@albatrostenerife.com";
+const TO = "info@albatrostenerife.com";
 
 // ── Zod schema ────────────────────────────────────────────────────────────────
 
@@ -47,23 +54,20 @@ export const POST = async ({ request }: { request: Request }) => {
   const { firstName, aptNo, email, phone, message, lang, source, sourceName } = parsed.data;
 
   // ── Send email via Resend ─────────────────────────────────────────────────
-  const resendKey = import.meta.env.RESEND_API_KEY;
+  // Runtime secret, read from the Worker's env binding rather than inlined into
+  // the bundle at build time. Set it under the Worker's "Variables and secrets"
+  // (runtime), and in .dev.vars for local `wrangler dev`.
+  const resendKey = env.RESEND_API_KEY;
   if (resendKey) {
     try {
       const resend = new Resend(resendKey);
-      const from = import.meta.env.RESEND_FROM || "info@albatrostenerife.com";
-      const to   = import.meta.env.RESEND_TO   || "info@albatrostenerife.com";
+      const from = FROM;
+      const to = TO;
 
       // Fetch contact phone for the confirmation email
       let contactPhone: string | null = null;
       try {
-        const sanityRead = createClient({
-          projectId: "nr9v3mei",
-          dataset: "production",
-          apiVersion: "2026-04-10",
-          useCdn: true,
-        });
-        contactPhone = await sanityRead.fetch<string | null>(
+        contactPhone = await sanityClient.fetch<string | null>(
           `*[_type == "contactInfo"][0].phone`
         );
       } catch { /* non-critical */ }
