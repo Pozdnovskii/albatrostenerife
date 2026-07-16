@@ -28,7 +28,7 @@ export default defineConfig({
       projectId: "nr9v3mei",
       dataset: "production",
       apiVersion: "2026-04-10",
-      useCdn: false,
+      useCdn: true,
     }),
   ],
 

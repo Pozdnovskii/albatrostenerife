@@ -92,8 +92,9 @@ export type Property = {
   bathrooms: number | null;
   area: number | null;
   featured: boolean;
-  status: { name: string; key: string } | null;
-  labels: { name: string; key: string }[];
+  // `key` is a Sanity slug field — GROQ returns it as { current }, not a bare string.
+  status: { name: string; key: { current: string } } | null;
+  labels: { name: string; key: { current: string } }[];
   propertyType: { name: string } | null;
   images: string[];
   // — detail-only (absent on card queries) —

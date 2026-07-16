@@ -320,35 +320,139 @@ export function getListingsSlugs(): Promise<Partial<Record<Locale, string>>> {
   );
 }
 
+// ── Properties — batched dataset ────────────────────────────────────────────
+// One cached fetch per locale (the superset: includes hidden properties, since
+// getPropertyDetail must still resolve a direct URL to a hidden listing).
+// getPropertyDetail/getProperties become pure JS selectors over it — see
+// build-speed-playbook.md §3 for the pattern this follows.
+
+type RawProperty = {
+  enSlug: string;
+  title: string;
+  enTitle: string | null;
+  price: number | null;
+  bedrooms: number | null;
+  bathrooms: number | null;
+  area: number | null;
+  slug: string;
+  featured: boolean;
+  status: { name: string; key: { current: string } } | null;
+  labels: { name: string; key: { current: string } }[] | null;
+  propertyType: { name: string } | null;
+  gallery: { url: string; alt: string | null }[] | null;
+  description: PTBlockLike | null;
+  year: number | null;
+  features: { name: string }[] | null;
+  metaTitle: string | null;
+  metaDescription: string | null;
+  videoUrl: string | null;
+  virtualTourUrl: string | null;
+  hidden: boolean;
+  pinnedToTop: boolean;
+  pinOrder: number | null;
+  _createdAt: string;
+};
+
+// Mirrors Property["description"], kept local since Property doesn't export it standalone.
+type PTBlockLike = NonNullable<Property["description"]>;
+
+const PROPERTY_RAW_PROJECTION = `{
+  "enSlug":          slug.en.current,
+  "title":           coalesce(title[$lang], title.en),
+  "enTitle":         title.en,
+  price,
+  bedrooms,
+  bathrooms,
+  area,
+  "slug":            coalesce(slug[$lang].current, slug.en.current),
+  featured,
+  "status":          status->{ "name": coalesce(name[$lang], name.en), key },
+  "labels":          labels[]->{ "name": coalesce(name[$lang], name.en), key },
+  "propertyType":    propertyType->{ "name": coalesce(name[$lang], name.en) },
+  "gallery":         gallery[]{ "url": asset->url, "alt": coalesce(alt[$lang], alt.en) },
+  "description":     coalesce(description[$lang], description.en),
+  year,
+  "features":        features[]->{ "name": coalesce(name[$lang], name.en) },
+  "metaTitle":       coalesce(metaTitle[$lang], metaTitle.en),
+  "metaDescription": coalesce(metaDescription[$lang], metaDescription.en),
+  videoUrl,
+  virtualTourUrl,
+  hidden,
+  pinnedToTop,
+  pinOrder,
+  _createdAt
+}`;
+
+/** Mirrors the `select()` ranking in the old getProperties order() clause — same cases, same order. */
+function propertyRank(p: RawProperty): number {
+  const labelKeys = (p.labels ?? []).map((l) => l.key?.current).filter(Boolean);
+  const statusKey = p.status?.key?.current;
+  if (labelKeys.includes("off-market")) return 9;
+  if (statusKey === "sale" && !labelKeys.includes("sold") && !labelKeys.includes("reserved")) return 1;
+  if (statusKey === "sale" && labelKeys.includes("reserved")) return 2;
+  if (statusKey === "rent" && !labelKeys.includes("rented") && !labelKeys.includes("reserved")) return 3;
+  if (statusKey === "rent" && labelKeys.includes("reserved")) return 4;
+  if (statusKey === "sale" && labelKeys.includes("sold")) return 5;
+  if (statusKey === "rent" && labelKeys.includes("rented")) return 6;
+  return 9;
+}
+
+function comparePropertyOrder(a: RawProperty, b: RawProperty): number {
+  const rankDiff = propertyRank(a) - propertyRank(b);
+  if (rankDiff !== 0) return rankDiff;
+  const pinDiff = (b.pinnedToTop ? 1 : 0) - (a.pinnedToTop ? 1 : 0);
+  if (pinDiff !== 0) return pinDiff;
+  const pinOrderDiff = (a.pinOrder ?? 9999) - (b.pinOrder ?? 9999);
+  if (pinOrderDiff !== 0) return pinOrderDiff;
+  return new Date(b._createdAt).getTime() - new Date(a._createdAt).getTime();
+}
+
+/** Sized Sanity CDN image URL — mirrors the `asset->url + "?w=N"` pattern used throughout. */
+function sizedImage(url: string | null, width: number): string | null {
+  return url ? `${url}?w=${width}` : null;
+}
+
+function getAllPropertiesRaw(lang: Locale): Promise<RawProperty[]> {
+  return cached(`getAllPropertiesRaw:${lang}`, async () => {
+    const raw = await sanityClient.fetch<RawProperty[]>(
+      `*[_type == "property"] ${PROPERTY_RAW_PROJECTION}`,
+      { lang },
+    );
+    return [...raw].sort(comparePropertyOrder);
+  });
+}
+
 export async function getPropertyDetail(
   lang: Locale,
   enSlug: string,
 ): Promise<Property | null> {
-  return sanityClient.fetch(
-    `*[_type == "property" && slug.en.current == $enSlug][0]{
-      "title":           coalesce(title[$lang], title.en),
-      "enTitle":         title.en,
-      price,
-      bedrooms,
-      bathrooms,
-      area,
-      "slug":            coalesce(slug[$lang].current, slug.en.current),
-      featured,
-      "status":          status->{ "name": coalesce(name[$lang], name.en), "key": key },
-      "labels":          labels[]->{ "name": coalesce(name[$lang], name.en), "key": key },
-      "propertyType":    propertyType->{ "name": coalesce(name[$lang], name.en) },
-      "images":          gallery[].asset->url,
-      "galleryImages":   gallery[]{"url": asset->url, "alt": coalesce(alt[$lang], alt.en)},
-      "description":     coalesce(description[$lang], description.en),
-      year,
-      "features":        features[]->{ "name": coalesce(name[$lang], name.en) },
-      "metaTitle":       coalesce(metaTitle[$lang], metaTitle.en),
-      "metaDescription": coalesce(metaDescription[$lang], metaDescription.en),
-      videoUrl,
-      virtualTourUrl
-    }`,
-    { lang, enSlug },
-  );
+  const all = await getAllPropertiesRaw(lang);
+  const p = all.find((x) => x.enSlug === enSlug);
+  if (!p) return null;
+  return {
+    title: p.title,
+    enTitle: p.enTitle,
+    price: p.price,
+    bedrooms: p.bedrooms,
+    bathrooms: p.bathrooms,
+    area: p.area,
+    slug: p.slug,
+    featured: p.featured,
+    status: p.status,
+    labels: p.labels ?? [],
+    propertyType: p.propertyType,
+    images: p.gallery ? p.gallery.map((g) => g.url) : [],
+    galleryImages: p.gallery
+      ? p.gallery.map((g) => ({ url: g.url, alt: g.alt }))
+      : [],
+    description: p.description,
+    year: p.year,
+    features: p.features,
+    metaTitle: p.metaTitle,
+    metaDescription: p.metaDescription,
+    videoUrl: p.videoUrl,
+    virtualTourUrl: p.virtualTourUrl,
+  };
 }
 
 export async function getProperties(
@@ -356,40 +460,23 @@ export async function getProperties(
   limit?: number,
   excludeEnSlug?: string,
 ): Promise<Property[]> {
-  const filter = excludeEnSlug
-    ? `*[_type == "property" && hidden != true && slug.en.current != $excludeEnSlug]`
-    : `*[_type == "property" && hidden != true]`;
-  const slice = limit != null ? `[0...$limit]` : ``;
-  return sanityClient.fetch(
-    `${filter} | order(
-      select(
-        "off-market" in coalesce(labels[]->key.current, [])                                                                                              => 9,
-        status->key.current == "sale" && !("sold" in coalesce(labels[]->key.current, [])) && !("reserved" in coalesce(labels[]->key.current, []))        => 1,
-        status->key.current == "sale" && "reserved" in coalesce(labels[]->key.current, [])                                                              => 2,
-        status->key.current == "rent" && !("rented" in coalesce(labels[]->key.current, [])) && !("reserved" in coalesce(labels[]->key.current, []))      => 3,
-        status->key.current == "rent" && "reserved" in coalesce(labels[]->key.current, [])                                                              => 4,
-        status->key.current == "sale" && "sold"     in coalesce(labels[]->key.current, [])                                                              => 5,
-        status->key.current == "rent" && "rented"   in coalesce(labels[]->key.current, [])                                                              => 6,
-        9
-      ) asc,
-      coalesce(pinnedToTop, false) desc,
-      coalesce(pinOrder, 9999) asc,
-      _createdAt desc
-    )${slice} {
-      "title":        coalesce(title[$lang], title.en),
-      price,
-      bedrooms,
-      bathrooms,
-      area,
-      "slug":         coalesce(slug[$lang].current, slug.en.current),
-      featured,
-      "status":       status->{ "name": coalesce(name[$lang], name.en), "key": key },
-      "labels":       labels[]->{ "name": coalesce(name[$lang], name.en), "key": key },
-      "propertyType": propertyType->{ "name": coalesce(name[$lang], name.en) },
-      "images":       gallery[]{"url": asset->url + "?w=960"}.url
-    }`,
-    { lang, limit, excludeEnSlug },
-  );
+  const all = await getAllPropertiesRaw(lang);
+  let items = all.filter((p) => !p.hidden);
+  if (excludeEnSlug) items = items.filter((p) => p.enSlug !== excludeEnSlug);
+  if (limit != null) items = items.slice(0, limit);
+  return items.map((p) => ({
+    title: p.title,
+    price: p.price,
+    bedrooms: p.bedrooms,
+    bathrooms: p.bathrooms,
+    area: p.area,
+    slug: p.slug,
+    featured: p.featured,
+    status: p.status,
+    labels: p.labels ?? [],
+    propertyType: p.propertyType,
+    images: p.gallery ? p.gallery.map((g) => sizedImage(g.url, 960)!) : [],
+  }));
 }
 
 /** All blog tags with per-locale slugs + names/SEO — used by tag page getStaticPaths. */
@@ -424,32 +511,112 @@ export function getBlogSlugs(): Promise<Partial<Record<Locale, string>>> {
   );
 }
 
-export async function getPosts(
-  lang: Locale,
-  limit?: number,
-  excludeEnSlug?: string,
-  tagRef?: string,
-): Promise<Post[]> {
-  const conditions = [
-    `_type == "blogPost"`,
-    excludeEnSlug ? `slug.en.current != $excludeEnSlug` : null,
-  ].filter(Boolean).join(" && ");
-  const slice = limit != null ? `[0...$limit]` : ``;
-  const order = tagRef
-    ? `order(select(tag._ref == $tagRef => 1, 0) desc, coalesce(featured, false) desc, publishedAt desc)`
-    : `order(coalesce(featured, false) desc, publishedAt desc)`;
-  return sanityClient.fetch(
-    `*[${conditions}] | ${order}${slice} {
-      "title":        coalesce(title[$lang], title.en),
-      "description":  coalesce(description[$lang], description.en),
-      "mainImage":    mainImage.asset->url + "?w=960",
-      "mainImageAlt": coalesce(mainImage.alt[$lang], mainImage.alt.en),
-      publishedAt,
-      "tag":          tag->{ "name": coalesce(name[$lang], name.en) },
-      featured,
-      "slug":         coalesce(slug[$lang].current, slug.en.current)
-    }`,
-    { lang, limit, excludeEnSlug, tagRef },
+// ── Blog posts — batched dataset ────────────────────────────────────────────
+// One cached fetch per locale, using the richest (detail) projection; listings
+// derive their lighter card view from the same in-memory set. See §3 of
+// build-speed-playbook.md for the pattern.
+
+type RawPost = {
+  enSlug: string;
+  title: string;
+  enTitle: string | null;
+  description: string | null;
+  mainImageUrl: string | null;
+  mainImageAlt: string | null;
+  publishedAt: string;
+  tag: { name: string } | null;
+  tagRef: string | null;
+  tagSlug: string | null;
+  featured: boolean;
+  slug: string;
+  body: Post["body"] | null;
+  faq: Post["faq"] | null;
+  ctaTitle: string | null;
+  ctaText: Post["ctaText"] | null;
+  ctaButton: Post["ctaButton"];
+  metaTitle: string | null;
+  metaDescription: string | null;
+};
+
+const POST_RAW_PROJECTION = `{
+  "enSlug":          slug.en.current,
+  "title":           coalesce(title[$lang], title.en),
+  "enTitle":         title.en,
+  "description":     coalesce(description[$lang], description.en),
+  "mainImageUrl":    mainImage.asset->url,
+  "mainImageAlt":    coalesce(mainImage.alt[$lang], mainImage.alt.en),
+  publishedAt,
+  "tag":             tag->{ "name": coalesce(name[$lang], name.en) },
+  "tagRef":          tag._ref,
+  "tagSlug":         tag->slug[$lang].current,
+  featured,
+  "slug":            coalesce(slug[$lang].current, slug.en.current),
+  "body":            coalesce(body[$lang], body.en)[]{
+    ...,
+    _type == "image"    => { ..., "asset": asset->{ url } },
+    _type == "photoRow" => { "left": left{ "asset": asset->{ url }, alt }, "right": right{ "asset": asset->{ url }, alt } },
+    markDefs[]{
+      ...,
+      "internalRef": internalLink->{
+        _type,
+        "isHomepage": select(_type == "seoSettings" => isHomepage, false),
+        "slug": select(
+          _type == "seoSettings" => select(
+            isHomepage == true => null,
+            coalesce(translations[$lang].slug.current, translations.en.slug.current)
+          ),
+          coalesce(slug[$lang].current, slug.en.current)
+        )
+      }
+    }
+  },
+  "faq":             faq[]{
+    "question": coalesce(question[$lang], question.en),
+    "answer":   coalesce(answer[$lang], answer.en)
+  },
+  "ctaTitle":        coalesce(ctaTitle[$lang], ctaTitle.en),
+  "ctaText":         coalesce(ctaText[$lang], ctaText.en)[]{
+    _key, _type, style,
+    children[]{ _key, _type, text, marks },
+    markDefs[]{
+      _key, _type, href, blank,
+      "internalRef": internalLink->{
+        _type,
+        "isHomepage": select(_type == "seoSettings" => isHomepage, false),
+        "slug": select(
+          _type == "seoSettings" => select(
+            isHomepage == true => null,
+            coalesce(translations[$lang].slug.current, translations.en.slug.current)
+          ),
+          coalesce(slug[$lang].current, slug.en.current)
+        )
+      }
+    }
+  },
+  "ctaButton":       ctaButton->{
+    "label": coalesce(label[$lang], label.en),
+    "page":  page->{
+      _type,
+      "isHomepage": select(_type == "seoSettings" => isHomepage, false),
+      "slug": select(
+        _type == "seoSettings" => select(
+          isHomepage == true => null,
+          coalesce(translations[$lang].slug.current, translations.en.slug.current)
+        ),
+        coalesce(slug[$lang].current, slug.en.current)
+      )
+    }
+  },
+  "metaTitle":       coalesce(metaTitle[$lang], metaTitle.en),
+  "metaDescription": coalesce(metaDescription[$lang], metaDescription.en)
+}`;
+
+function getAllPostsRaw(lang: Locale): Promise<RawPost[]> {
+  return cached(`getAllPostsRaw:${lang}`, () =>
+    sanityClient.fetch<RawPost[]>(
+      `*[_type == "blogPost"] | order(coalesce(featured, false) desc, publishedAt desc) ${POST_RAW_PROJECTION}`,
+      { lang },
+    ),
   );
 }
 
@@ -457,79 +624,56 @@ export async function getPostDetail(
   lang: Locale,
   enSlug: string,
 ): Promise<Post | null> {
-  return sanityClient.fetch(
-    `*[_type == "blogPost" && slug.en.current == $enSlug][0]{
-      "title":           coalesce(title[$lang], title.en),
-      "enTitle":         title.en,
-      "description":     coalesce(description[$lang], description.en),
-      "mainImage":       mainImage.asset->url + "?w=1880",
-      "mainImageAlt":    coalesce(mainImage.alt[$lang], mainImage.alt.en),
-      publishedAt,
-      "tag":             tag->{ "name": coalesce(name[$lang], name.en) },
-      "tagRef":          tag._ref,
-      "tagSlug":         tag->slug[$lang].current,
-      "slug":            coalesce(slug[$lang].current, slug.en.current),
-      "body":            coalesce(body[$lang], body.en)[]{
-        ...,
-        _type == "image"    => { ..., "asset": asset->{ url } },
-        _type == "photoRow" => { "left": left{ "asset": asset->{ url }, alt }, "right": right{ "asset": asset->{ url }, alt } },
-        markDefs[]{
-          ...,
-          "internalRef": internalLink->{
-            _type,
-            "isHomepage": select(_type == "seoSettings" => isHomepage, false),
-            "slug": select(
-              _type == "seoSettings" => select(
-                isHomepage == true => null,
-                coalesce(translations[$lang].slug.current, translations.en.slug.current)
-              ),
-              coalesce(slug[$lang].current, slug.en.current)
-            )
-          }
-        }
-      },
-      "faq":             faq[]{
-        "question": coalesce(question[$lang], question.en),
-        "answer":   coalesce(answer[$lang], answer.en)
-      },
-      "ctaTitle":        coalesce(ctaTitle[$lang], ctaTitle.en),
-      "ctaText":         coalesce(ctaText[$lang], ctaText.en)[]{
-        _key, _type, style,
-        children[]{ _key, _type, text, marks },
-        markDefs[]{
-          _key, _type, href, blank,
-          "internalRef": internalLink->{
-            _type,
-            "isHomepage": select(_type == "seoSettings" => isHomepage, false),
-            "slug": select(
-              _type == "seoSettings" => select(
-                isHomepage == true => null,
-                coalesce(translations[$lang].slug.current, translations.en.slug.current)
-              ),
-              coalesce(slug[$lang].current, slug.en.current)
-            )
-          }
-        }
-      },
-      "ctaButton":       ctaButton->{
-        "label": coalesce(label[$lang], label.en),
-        "page":  page->{
-          _type,
-          "isHomepage": select(_type == "seoSettings" => isHomepage, false),
-          "slug": select(
-            _type == "seoSettings" => select(
-              isHomepage == true => null,
-              coalesce(translations[$lang].slug.current, translations.en.slug.current)
-            ),
-            coalesce(slug[$lang].current, slug.en.current)
-          )
-        }
-      },
-      "metaTitle":       coalesce(metaTitle[$lang], metaTitle.en),
-      "metaDescription": coalesce(metaDescription[$lang], metaDescription.en)
-    }`,
-    { lang, enSlug },
-  );
+  const posts = await getAllPostsRaw(lang);
+  const p = posts.find((x) => x.enSlug === enSlug);
+  if (!p) return null;
+  return {
+    title: p.title,
+    enTitle: p.enTitle,
+    description: p.description,
+    mainImage: sizedImage(p.mainImageUrl, 1880),
+    mainImageAlt: p.mainImageAlt,
+    publishedAt: p.publishedAt,
+    tag: p.tag,
+    tagRef: p.tagRef,
+    tagSlug: p.tagSlug,
+    slug: p.slug,
+    body: p.body,
+    faq: p.faq,
+    ctaTitle: p.ctaTitle,
+    ctaText: p.ctaText,
+    ctaButton: p.ctaButton,
+    metaTitle: p.metaTitle,
+    metaDescription: p.metaDescription,
+  };
+}
+
+/** Mirrors the old order(select(tag._ref == $tagRef => 1, 0) desc, featured desc, publishedAt desc):
+ *  stable JS sort by tag-match only, over an array already pre-sorted by (featured, publishedAt). */
+export async function getPosts(
+  lang: Locale,
+  limit?: number,
+  excludeEnSlug?: string,
+  tagRef?: string,
+): Promise<Post[]> {
+  const all = await getAllPostsRaw(lang);
+  let items = excludeEnSlug ? all.filter((p) => p.enSlug !== excludeEnSlug) : all;
+  if (tagRef) {
+    items = [...items].sort(
+      (a, b) => (b.tagRef === tagRef ? 1 : 0) - (a.tagRef === tagRef ? 1 : 0),
+    );
+  }
+  if (limit != null) items = items.slice(0, limit);
+  return items.map((p) => ({
+    title: p.title,
+    description: p.description,
+    mainImage: sizedImage(p.mainImageUrl, 960),
+    mainImageAlt: p.mainImageAlt,
+    publishedAt: p.publishedAt,
+    tag: p.tag,
+    featured: p.featured,
+    slug: p.slug,
+  }));
 }
 
 export function getListingsTexts(lang: Locale): Promise<ListingsTextsData | null> {
