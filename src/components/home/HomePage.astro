@@ -1,7 +1,17 @@
 ---
 import type { Locale } from "@i18n/config";
 import type { Review } from "@lib/types";
-import { getHomePage } from "@lib/queries";
+import {
+  getHomePage,
+  getContactInfo,
+  getContactPageSlug,
+  getServices,
+  getActivities,
+  getPosts,
+  getBlogSlugs,
+  getProperties,
+  getListingsSlugs,
+} from "@lib/queries";
 import HeroSection from "./HeroSection.astro";
 import ResortSection from "./ResortSection.astro";
 import ListingsSection from "./ListingsSection.astro";
@@ -18,14 +28,37 @@ interface Props {
 
 const { lang, reviews } = Astro.props;
 
-const home = await getHomePage(lang);
+// Every section's data fetched here, in parallel, instead of each section
+// self-fetching — Astro renders child components sequentially, so N
+// self-fetching sections meant N *sequential* round trips (build-speed-playbook.md §3).
+const [
+  home,
+  contact,
+  contactSlug,
+  services,
+  activities,
+  posts,
+  blogSlugs,
+  properties,
+  listingsSlugs,
+] = await Promise.all([
+  getHomePage(lang),
+  getContactInfo(lang),
+  getContactPageSlug(lang),
+  getServices(lang),
+  getActivities(lang),
+  getPosts(lang, 3),
+  getBlogSlugs(),
+  getProperties(lang, 6),
+  getListingsSlugs(),
+]);
 ---
 
 <HeroSection {lang} {home} />
-<ResortSection {lang} {home} />
-<ListingsSection {lang} {home} />
-<ServicesSection {lang} {home} />
-<ActivitiesSection {lang} {home} />
+<ResortSection {lang} {home} {contact} {contactSlug} />
+<ListingsSection {lang} {home} {properties} {listingsSlugs} />
+<ServicesSection {lang} {home} {services} />
+<ActivitiesSection {lang} {home} {activities} />
 <ReviewsSection {lang} {home} {reviews} />
 <ContactSection {lang} title={home?.contactTitle ?? undefined} subtitle={home?.contactSubtitle ?? undefined} sourceName="Home Page" />
-<BlogSection {lang} {home} />
+<BlogSection {lang} {home} {posts} {blogSlugs} />
