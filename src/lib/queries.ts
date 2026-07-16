@@ -44,7 +44,10 @@ export function sanityOgImage(
   url: string | null | undefined,
 ): string | undefined {
   if (!url) return undefined;
-  return `${url}?w=1200&h=630&fit=crop&fm=jpg&q=85`;
+  // Strip any existing query string (e.g. blog posts pass an already-sized
+  // mainImage like "...?w=1880") so we never end up with a double "?".
+  const base = url.split("?")[0];
+  return `${base}?w=1200&h=630&fit=crop&fm=jpg&q=85`;
 }
 
 // ── Routing ───────────────────────────────────────────────────────────────────
