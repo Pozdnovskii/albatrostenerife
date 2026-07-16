@@ -23,7 +23,6 @@ const privacyPolicy = await getPrivacyPolicyPage(lang);
 const privacyPolicyHref = privacyPolicy?.slug
   ? `${localePrefix(lang)}/${privacyPolicy.slug}`
   : null;
-const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
 const messages = JSON.stringify({
   sending: t(lang, "form.sending"),
   success: t(lang, "form.success"),
@@ -121,15 +120,6 @@ const inputClass =
       class={`${inputClass} resize-y`}></textarea>
   </div>
 
-  <!-- Turnstile widget (invisible if siteKey not set in dev) -->
-  {
-    siteKey && (
-      <div class="sm:max-md:col-span-2 lg:col-span-2">
-        <div class="cf-turnstile" data-sitekey={siteKey} data-theme="light" />
-      </div>
-    )
-  }
-
   <!-- GDPR consent -->
   {privacyPolicyHref && (
     <div class="sm:max-md:col-span-2 lg:col-span-2 flex items-start gap-3">
@@ -167,16 +157,6 @@ const inputClass =
   </button>
 </form>
 
-{
-  siteKey && (
-    <script
-      src="https://challenges.cloudflare.com/turnstile/v0/api.js"
-      async
-      defer
-    />
-  )
-}
-
 <script>
   const form = document.getElementById("contact-form") as HTMLFormElement;
   const btn = document.getElementById("form-submit") as HTMLButtonElement;
@@ -213,10 +193,6 @@ const inputClass =
       if (json.ok) {
         showStatus("success");
         form.reset();
-        // Reset Turnstile widget if present
-        if (typeof (window as any).turnstile !== "undefined") {
-          (window as any).turnstile.reset();
-        }
       } else {
         showStatus("error");
         btn.disabled = false;

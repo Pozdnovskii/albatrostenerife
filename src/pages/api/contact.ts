@@ -8,11 +8,11 @@ import { adminNotificationEmail, clientConfirmationEmail } from "@lib/email";
 // ── Zod schema ────────────────────────────────────────────────────────────────
 
 const ContactSchema = z.object({
-  firstName:  z.string().max(100).optional(),
+  firstName:  z.string().max(100),
   aptNo:      z.string().max(20).optional(),
   email:      z.email(),
-  phone:      z.string().max(50).optional(),
-  message:    z.string().max(3000).optional(),
+  phone:      z.string().max(50),
+  message:    z.string().max(3000),
   lang:       z.string(),
   source:     z.string().optional(),
   sourceName: z.string().optional(),
@@ -37,24 +37,6 @@ export const POST = async ({ request }: { request: Request }) => {
     return Response.json({ ok: true }); // silently succeed for bots
   }
 
-  // ── Turnstile ─────────────────────────────────────────────────────────────
-  const turnstileSecret = import.meta.env.TURNSTILE_SECRET_KEY;
-  if (turnstileSecret) {
-    const token = data.get("cf-turnstile-response");
-    if (!token) return fail("Captcha required");
-
-    const check = await fetch(
-      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ secret: turnstileSecret, response: token }),
-      }
-    );
-    const { success } = (await check.json()) as { success: boolean };
-    if (!success) return fail("Captcha verification failed");
-  }
-
   // ── Validate fields ───────────────────────────────────────────────────────
   const parsed = ContactSchema.safeParse(Object.fromEntries(data));
   if (!parsed.success) {
@@ -69,9 +51,8 @@ export const POST = async ({ request }: { request: Request }) => {
   if (resendKey) {
     try {
       const resend = new Resend(resendKey);
-      const from    = import.meta.env.RESEND_FROM || "info@albatrostenerife.com";
-      const to      = import.meta.env.RESEND_TO   || "info@albatrostenerife.com";
-      const toEmail = import.meta.env.RESEND_TO   || "info@albatrostenerife.com";
+      const from = import.meta.env.RESEND_FROM || "info@albatrostenerife.com";
+      const to   = import.meta.env.RESEND_TO   || "info@albatrostenerife.com";
 
       // Fetch contact phone for the confirmation email
       let contactPhone: string | null = null;
@@ -88,7 +69,7 @@ export const POST = async ({ request }: { request: Request }) => {
       } catch { /* non-critical */ }
 
       const admin = adminNotificationEmail({ firstName, aptNo, email, phone, message, lang, source, sourceName });
-      const confirmation = clientConfirmationEmail(lang, firstName, toEmail, contactPhone);
+      const confirmation = clientConfirmationEmail(lang, firstName, to, contactPhone);
 
       await Promise.all([
         // Notification to Ivan — reply-to goes directly to client
