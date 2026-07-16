@@ -1,11 +1,12 @@
 # pnpm 11 reads config from here, not the package.json `pnpm` field.
 
-overrides:
-  vite: "^7"
-
 # pnpm skips dependency build scripts unless allow-listed here. These are
 # native packages whose binaries the build needs.
 allowBuilds:
   sharp: true
   esbuild: true
   workerd: true
+
+minimumReleaseAgeExclude:
+  - '@sanity/client@7.23.2'
+  - '@sanity/eventsource@5.0.4'

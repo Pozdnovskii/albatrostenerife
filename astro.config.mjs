@@ -46,11 +46,6 @@ export default defineConfig({
   },
 
   experimental: {
-    // Rust-based compiler: faster .astro file parsing than the default Go compiler
-    // rustCompiler: true,
-    // Queue-based rendering instead of recursion: less memory, faster builds
-    // Node pooling reuses component nodes across renders (default pool: 1000)
-    queuedRendering: { enabled: true },
     // Optimize imported SVG components at build time via SVGO
     svgOptimizer: svgoOptimizer(),
   },
