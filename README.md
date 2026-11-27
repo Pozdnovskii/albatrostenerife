@@ -35,12 +35,13 @@ A POST without an `Origin` header gets a 403 — that's Astro's CSRF protection,
 
 ## Secrets
 
-Two, both read at **runtime** from the Worker's env binding
+Three, all read at **runtime** from the Worker's env binding
 (`import { env } from "cloudflare:workers"`), never inlined into the bundle:
 
 | | |
 |---|---|
 | `RESEND_API_KEY` | Resend API key — contact form |
+| `TURNSTILE_SECRET_KEY` | Turnstile secret — contact form. Required: without it the form rejects every submission. Locally use Cloudflare's test secret `1x0000000000000000000000000000000AA` |
 | `SANITY_DEPLOY_HOOK` | Deploy webhook URL; anyone holding it can trigger a build |
 
 - **Locally:** put them in `.dev.vars` (gitignored). That's wrangler's file — `.env` is

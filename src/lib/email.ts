@@ -6,11 +6,14 @@
 const ACCENT = "#C4922A";
 const SITE_URL = "https://albatrostenerife.com";
 
+const esc = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
 // ── Translations ───────────────────────────────────────────────────────────────
 
 const i18n: Record<string, {
   subject: string;
-  greeting: (name?: string | null) => string;
+  greeting: string;
   body: string;
   explore: string;
   linkProperties: string;
@@ -22,7 +25,7 @@ const i18n: Record<string, {
 }> = {
   en: {
     subject: "We received your inquiry — Albatros Tenerife",
-    greeting: (name) => name ? `Hi ${name},` : "Hello,",
+    greeting: "Hello,",
     body: "Thank you for reaching out. We've received your message and will get back to you within 24 hours.",
     explore: "While you wait, you're welcome to explore what we offer:",
     linkProperties: "Properties in Golf del Sur",
@@ -34,7 +37,7 @@ const i18n: Record<string, {
   },
   cs: {
     subject: "Přijali jsme váš dotaz — Albatros Tenerife",
-    greeting: (name) => name ? `Dobrý den, ${name},` : "Dobrý den,",
+    greeting: "Dobrý den,",
     body: "Děkujeme za váš dotaz. Obdrželi jsme vaši zprávu a ozveme se vám do 24 hodin.",
     explore: "Mezitím se můžete podívat na naši nabídku:",
     linkProperties: "Nemovitosti na Golf del Sur",
@@ -46,7 +49,7 @@ const i18n: Record<string, {
   },
   pl: {
     subject: "Otrzymaliśmy Twoje zapytanie — Albatros Tenerife",
-    greeting: (name) => name ? `Witaj, ${name},` : "Witaj,",
+    greeting: "Witaj,",
     body: "Dziękujemy za kontakt. Otrzymaliśmy Twoją wiadomość i odpowiemy w ciągu 24 godzin.",
     explore: "W międzyczasie zapraszamy do zapoznania się z naszą ofertą:",
     linkProperties: "Nieruchomości na Golf del Sur",
@@ -58,7 +61,7 @@ const i18n: Record<string, {
   },
   hu: {
     subject: "Megkaptuk megkeresését — Albatros Tenerife",
-    greeting: (name) => name ? `Kedves ${name},` : "Kedves Érdeklődő,",
+    greeting: "Kedves Érdeklődő,",
     body: "Köszönjük megkeresését. Megkaptuk üzenetét, és 24 órán belül válaszolunk.",
     explore: "Addig is, tekintse meg kínálatunkat:",
     linkProperties: "Ingatlanok a Golf del Sur-on",
@@ -70,7 +73,7 @@ const i18n: Record<string, {
   },
   it: {
     subject: "Abbiamo ricevuto la sua richiesta — Albatros Tenerife",
-    greeting: (name) => name ? `Gentile ${name},` : "Gentile Cliente,",
+    greeting: "Gentile Cliente,",
     body: "Grazie per averci contattato. Abbiamo ricevuto il suo messaggio e le risponderemo entro 24 ore.",
     explore: "Nel frattempo, esplori la nostra offerta:",
     linkProperties: "Proprietà a Golf del Sur",
@@ -82,7 +85,7 @@ const i18n: Record<string, {
   },
   es: {
     subject: "Hemos recibido su consulta — Albatros Tenerife",
-    greeting: (name) => name ? `Estimado/a ${name},` : "Estimado/a Cliente,",
+    greeting: "Estimado/a Cliente,",
     body: "Gracias por contactarnos. Hemos recibido su mensaje y le responderemos en un plazo de 24 horas.",
     explore: "Mientras tanto, le invitamos a explorar nuestra oferta:",
     linkProperties: "Propiedades en Golf del Sur",
@@ -100,9 +103,11 @@ function getLang(lang: string) {
 
 // ── Client confirmation ────────────────────────────────────────────────────────
 
+// No user-supplied text goes into this email: it's sent to whatever address
+// was typed into the form, so anything echoed back could be used to deliver
+// someone else's message from our domain.
 export function clientConfirmationEmail(
   lang: string,
-  firstName: string | null | undefined,
   contactEmail: string,
   contactPhone: string | null | undefined,
 ): { subject: string; html: string; text: string } {
@@ -112,7 +117,7 @@ export function clientConfirmationEmail(
     : null;
 
   const text = [
-    t.greeting(firstName),
+    t.greeting,
     "",
     t.body,
     "",
@@ -152,7 +157,7 @@ export function clientConfirmationEmail(
         <!-- Body -->
         <tr>
           <td style="padding:40px 40px 32px;">
-            <p style="margin:0 0 16px;font-size:16px;color:#111;">${t.greeting(firstName)}</p>
+            <p style="margin:0 0 16px;font-size:16px;color:#111;">${t.greeting}</p>
             <p style="margin:0 0 24px;font-size:15px;line-height:1.7;color:#333;">${t.body}</p>
 
             <!-- Explore links -->
@@ -226,11 +231,11 @@ export function adminNotificationEmail(data: {
   const pageLabel = sourceName || "Contact Form";
 
   const rows = [
-    `<tr><td style="padding:8px 0;color:#666;font-size:14px;width:100px;font-family:Arial,sans-serif;">Name</td><td style="padding:8px 0;font-size:14px;font-family:Arial,sans-serif;${firstName ? "color:#111;" : "color:#aaa;font-style:italic;"}">${firstName ?? "Not provided"}</td></tr>`,
-    aptNo ? `<tr><td style="padding:8px 0;color:#666;font-size:14px;font-family:Arial,sans-serif;">Apt. No.</td><td style="padding:8px 0;font-size:14px;color:#111;font-family:Arial,sans-serif;">${aptNo}</td></tr>` : "",
-    `<tr><td style="padding:8px 0;color:#666;font-size:14px;font-family:Arial,sans-serif;">Email</td><td style="padding:8px 0;font-size:14px;font-family:Arial,sans-serif;"><a href="mailto:${email}" style="color:${ACCENT};">${email}</a></td></tr>`,
-    phone ? `<tr><td style="padding:8px 0;color:#666;font-size:14px;font-family:Arial,sans-serif;">Phone</td><td style="padding:8px 0;font-size:14px;color:#111;font-family:Arial,sans-serif;"><a href="tel:${phone}" style="color:${ACCENT};">${phone}</a></td></tr>` : "",
-    `<tr><td colspan="2" style="padding:16px 0 0;font-family:Arial,sans-serif;"><p style="margin:0 0 8px;color:#666;font-size:14px;">Message</p><p style="margin:0;font-size:14px;line-height:1.6;white-space:pre-wrap;${message ? "color:#111;" : "color:#aaa;font-style:italic;"}">${message ? message.replace(/</g, "&lt;").replace(/>/g, "&gt;") : "Not provided"}</p></td></tr>`,
+    `<tr><td style="padding:8px 0;color:#666;font-size:14px;width:100px;font-family:Arial,sans-serif;">Name</td><td style="padding:8px 0;font-size:14px;font-family:Arial,sans-serif;${firstName ? "color:#111;" : "color:#aaa;font-style:italic;"}">${firstName ? esc(firstName) : "Not provided"}</td></tr>`,
+    aptNo ? `<tr><td style="padding:8px 0;color:#666;font-size:14px;font-family:Arial,sans-serif;">Apt. No.</td><td style="padding:8px 0;font-size:14px;color:#111;font-family:Arial,sans-serif;">${esc(aptNo)}</td></tr>` : "",
+    `<tr><td style="padding:8px 0;color:#666;font-size:14px;font-family:Arial,sans-serif;">Email</td><td style="padding:8px 0;font-size:14px;font-family:Arial,sans-serif;"><a href="mailto:${esc(email)}" style="color:${ACCENT};">${esc(email)}</a></td></tr>`,
+    phone ? `<tr><td style="padding:8px 0;color:#666;font-size:14px;font-family:Arial,sans-serif;">Phone</td><td style="padding:8px 0;font-size:14px;color:#111;font-family:Arial,sans-serif;"><a href="tel:${esc(phone)}" style="color:${ACCENT};">${esc(phone)}</a></td></tr>` : "",
+    `<tr><td colspan="2" style="padding:16px 0 0;font-family:Arial,sans-serif;"><p style="margin:0 0 8px;color:#666;font-size:14px;">Message</p><p style="margin:0;font-size:14px;line-height:1.6;white-space:pre-wrap;${message ? "color:#111;" : "color:#aaa;font-style:italic;"}">${message ? esc(message) : "Not provided"}</p></td></tr>`,
   ].filter(Boolean).join("\n");
 
   const html = `<!DOCTYPE html>
@@ -261,8 +266,8 @@ export function adminNotificationEmail(data: {
         <!-- Meta -->
         <tr>
           <td style="background:#f9f9f9;padding:16px 32px;border-top:1px solid #e5e5e5;">
-            <p style="margin:0 0 4px;font-size:11px;color:#aaa;">Language: ${lang.toUpperCase()} &nbsp;·&nbsp; Page: ${pageLabel}</p>
-            ${source ? `<p style="margin:0;font-size:11px;"><a href="${source}" style="color:${ACCENT};">${source}</a></p>` : ""}
+            <p style="margin:0 0 4px;font-size:11px;color:#aaa;">Language: ${lang.toUpperCase()} &nbsp;·&nbsp; Page: ${esc(pageLabel)}</p>
+            ${source ? `<p style="margin:0;font-size:11px;"><a href="${esc(source)}" style="color:${ACCENT};">${esc(source)}</a></p>` : ""}
           </td>
         </tr>
 

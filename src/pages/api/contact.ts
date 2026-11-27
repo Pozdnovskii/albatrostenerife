@@ -44,6 +44,36 @@ export const POST = async ({ request }: { request: Request }) => {
     return Response.json({ ok: true }); // silently succeed for bots
   }
 
+  // ── Turnstile ─────────────────────────────────────────────────────────────
+  // Fails closed: without the secret nothing gets sent, so a missing dashboard
+  // variable can't silently reopen the form to bots posting to this endpoint.
+  const turnstileSecret = env.TURNSTILE_SECRET_KEY;
+  if (!turnstileSecret) {
+    console.error("TURNSTILE_SECRET_KEY is not set");
+    return fail("Form is temporarily unavailable", 503);
+  }
+  const token = data.get("cf-turnstile-response");
+  if (typeof token !== "string" || !token) return fail("Captcha required");
+  try {
+    const check = await fetch(
+      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          secret: turnstileSecret,
+          response: token,
+          remoteip: request.headers.get("CF-Connecting-IP") ?? undefined,
+        }),
+      },
+    );
+    const { success } = (await check.json()) as { success: boolean };
+    if (!success) return fail("Captcha verification failed", 403);
+  } catch (err) {
+    console.error("Turnstile verification failed:", err);
+    return fail("Captcha verification failed", 503);
+  }
+
   // ── Validate fields ───────────────────────────────────────────────────────
   const parsed = ContactSchema.safeParse(Object.fromEntries(data));
   if (!parsed.success) {
@@ -73,7 +103,7 @@ export const POST = async ({ request }: { request: Request }) => {
       } catch { /* non-critical */ }
 
       const admin = adminNotificationEmail({ firstName, aptNo, email, phone, message, lang, source, sourceName });
-      const confirmation = clientConfirmationEmail(lang, firstName, to, contactPhone);
+      const confirmation = clientConfirmationEmail(lang, to, contactPhone);
 
       await Promise.all([
         // Notification to Ivan — reply-to goes directly to client

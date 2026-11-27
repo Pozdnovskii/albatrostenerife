@@ -23,6 +23,11 @@ const privacyPolicy = await getPrivacyPolicyPage(lang);
 const privacyPolicyHref = privacyPolicy?.slug
   ? `${localePrefix(lang)}/${privacyPolicy.slug}`
   : null;
+// Public by design (it's rendered into the page). Dev uses Cloudflare's
+// always-pass test key so the form works locally without a real widget.
+const TURNSTILE_SITE_KEY = import.meta.env.DEV
+  ? "1x00000000000000000000AA"
+  : "0x4AAAAAAGVnEn7J9ZZbytKs";
 const messages = JSON.stringify({
   sending: t(lang, "form.sending"),
   success: t(lang, "form.success"),
@@ -120,6 +125,10 @@ const inputClass =
       class={`${inputClass} resize-y`}></textarea>
   </div>
 
+  <div class="sm:max-md:col-span-2 lg:col-span-2">
+    <div class="cf-turnstile" data-sitekey={TURNSTILE_SITE_KEY} data-theme="light"></div>
+  </div>
+
   <!-- GDPR consent -->
   {privacyPolicyHref && (
     <div class="sm:max-md:col-span-2 lg:col-span-2 flex items-start gap-3">
@@ -157,6 +166,8 @@ const inputClass =
   </button>
 </form>
 
+<script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+
 <script>
   const form = document.getElementById("contact-form") as HTMLFormElement;
   const btn = document.getElementById("form-submit") as HTMLButtonElement;
@@ -189,6 +200,9 @@ const inputClass =
         body: new FormData(form),
       });
       const json = (await res.json()) as { ok: boolean; error?: string };
+
+      // Tokens are single-use: get a fresh one whatever the outcome.
+      (window as any).turnstile?.reset();
 
       if (json.ok) {
         showStatus("success");
